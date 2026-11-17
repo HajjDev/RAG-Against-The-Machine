@@ -1,0 +1,16 @@
+# Python artifacts
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.pytest_cache/
+*.egg-info/
+
+# Data, indexes, outputs and grader binaries (generated / provided at evaluation)
+data/
+moulinette/
+
+# Editor / OS
+.vscode/
+.DS_Store
+*.pdf

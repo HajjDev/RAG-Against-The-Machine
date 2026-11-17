@@ -1,0 +1,29 @@
+[project]
+name = "rag-against-the-machine"
+version = "1.0.0"
+description = "Retrieval-Augmented Generation over the vLLM codebase."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "fire>=0.7.0",
+    "numpy>=1.26",
+    "pydantic>=2.7",
+    "scipy>=1.13",
+    "torch>=2.4",
+    "tqdm>=4.66",
+    "transformers>=4.51",
+]
+
+[dependency-groups]
+dev = [
+    "flake8>=7.0",
+    "mypy>=1.10",
+    "pytest>=8.0",
+    "types-tqdm>=4.66",
+]
+
+[tool.uv]
+package = false
+
+[tool.mypy]
+exclude = ["^data/", "^\\.venv/"]
