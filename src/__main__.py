@@ -10,8 +10,10 @@ from tqdm import tqdm
 from .bm25 import BM25Index
 from .data_io import load_json_model, save_json_model
 from .evaluation import recall_at_k
+from .generator import NO_CONTEXT_ANSWER, AnswerGenerator
 from .indexer import build_index
-from .models import MinimalSearchResults, RagDataset, StudentSearchResults
+from .models import (MinimalAnswer, MinimalSearchResults, RagDataset,
+                     StudentSearchResults, StudentSearchResultsAndAnswer)
 
 RECALL_KS = (1, 3, 5, 10)
 
@@ -102,6 +104,61 @@ class RagCLI:
         save_json_model(StudentSearchResults(search_results=results, k=k),
                         output)
         print(f"Saved student_search_results to {output}")
+
+    def answer(self, query: str, k: int = 10,
+               processed_dir: str = "data/processed") -> None:
+        """Answer a single query from its top-k retrieved sources.
+
+        Args:
+            query: The question.
+            k: Number of sources to retrieve.
+            processed_dir: Directory holding the index.
+        """
+        text = _query_text(query)
+        k = _positive_int(k, "k")
+        index = BM25Index.load(Path(str(processed_dir)))
+        sources = index.search(text, k)
+        if not sources:
+            print(NO_CONTEXT_ANSWER)
+            return
+        print(AnswerGenerator().answer(text, sources))
+        print("\nSources:")
+        for rank, source in enumerate(sources, start=1):
+            print(f"{rank}. {source.file_path} "
+                  f"[{source.first_character_index}:"
+                  f"{source.last_character_index}]")
+
+    def answer_dataset(self, student_search_results_path: str,
+                       save_directory: str) -> None:
+        """Generate an answer for every question of a search results file.
+
+        The output file has the input's file name and is written in
+        ``save_directory``.
+
+        Args:
+            student_search_results_path: Output of ``search_dataset``.
+            save_directory: Directory where the answers are saved.
+        """
+        path = Path(str(student_search_results_path))
+        results = load_json_model(path, StudentSearchResults)
+        total = len(results.search_results)
+        print(f"Loaded {total} questions from {path}")
+        answers = []
+        if total:
+            generator = AnswerGenerator()
+            for result in tqdm(results.search_results, desc="Answering",
+                               unit="question"):
+                answers.append(MinimalAnswer(
+                    **result.model_dump(),
+                    answer=generator.answer(result.question,
+                                            result.retrieved_sources),
+                ))
+        print(f"Processed {len(answers)} of {total} questions")
+        output = Path(str(save_directory)) / path.name
+        save_json_model(
+            StudentSearchResultsAndAnswer(search_results=answers, k=results.k),
+            output)
+        print(f"Saved student_search_results_and_answer to {output}")
 
     def evaluate(self, student_search_results_path: str,
                  dataset_path: str) -> None:
