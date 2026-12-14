@@ -1,4 +1,4 @@
-*This project has been created as part of the 42 curriculum by <login>.*
+*This project has been created as part of the 42 curriculum by cel-hajj.*
 
 # RAG against the machine
 
@@ -223,7 +223,7 @@ Timings (Apple Silicon laptop):
 | `index` (1969 files) | ~7 s | 5 min |
 | `search_dataset` (100 questions, index loading included) | < 1 s | 90 s for 200 |
 | `answer` (one question, model loading included) | ~15 s | – |
-| `answer_dataset` (100 questions) | ANSWER_TIME | – |
+| `answer_dataset` (100 questions) | ~17 min (~10 s per question, Apple MPS) | – |
 
 ## Design decisions
 
