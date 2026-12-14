@@ -73,8 +73,8 @@ class RagCLI:
                   f"[{source.first_character_index}:"
                   f"{source.last_character_index}]")
 
-    def search_dataset(self, dataset_path: str, save_directory: str,
-                       k: int = 10,
+    def search_dataset(self, dataset_path: str, k: int = 10,
+                       save_directory: str = "data/output/search_results",
                        processed_dir: str = "data/processed") -> None:
         """Search every question of a dataset and save the results.
 
@@ -128,8 +128,10 @@ class RagCLI:
                   f"[{source.first_character_index}:"
                   f"{source.last_character_index}]")
 
-    def answer_dataset(self, student_search_results_path: str,
-                       save_directory: str) -> None:
+    def answer_dataset(
+            self, student_search_results_path: str,
+            save_directory: str = "data/output/search_results_and_answer",
+    ) -> None:
         """Generate an answer for every question of a search results file.
 
         The output file has the input's file name and is written in

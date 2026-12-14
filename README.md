@@ -59,9 +59,9 @@ under `pdb`).
 |---|---|---|
 | `index` | `--max_chunk_size 2000` `--raw_dir data/raw` `--processed_dir data/processed` | Chunk the corpus and save the index |
 | `search <query>` | `--k 10` `--processed_dir` | Print the top-k sources of one query |
-| `search_dataset` | `--dataset_path` `--save_directory` `--k 10` `--processed_dir` | Search a whole dataset, write a `StudentSearchResults` JSON |
+| `search_dataset` | `--dataset_path` `--k 10` `--save_directory data/output/search_results` `--processed_dir` | Search a whole dataset, write a `StudentSearchResults` JSON |
 | `answer <query>` | `--k 10` `--processed_dir` | Answer one query from its retrieved sources |
-| `answer_dataset` | `--student_search_results_path` `--save_directory` | Answer every question of a search results file, write a `StudentSearchResultsAndAnswer` JSON |
+| `answer_dataset` | `--student_search_results_path` `--save_directory data/output/search_results_and_answer` | Answer every question of a search results file, write a `StudentSearchResultsAndAnswer` JSON |
 | `evaluate` | `--student_search_results_path` `--dataset_path` | Print recall@1/3/5/10 against a ground-truth dataset |
 
 The output file of `search_dataset` and `answer_dataset` takes the name of
