@@ -14,3 +14,6 @@ moulinette/
 .vscode/
 .DS_Store
 *.pdf
+
+# Downloaded attachments (datasets, exams): never commit
+*.zip
