@@ -72,16 +72,16 @@ Other Makefile rules: `make lint` (flake8 + mypy) and `make clean`.
 ## Example usage
 
 ```bash
-# 1. Build the index (about 7 seconds)
+# 1. Build the index (about 10 seconds)
 uv run python -m src index --max_chunk_size 2000
-# Indexed 13786 chunks in 7.0s
+# Indexed 13786 chunks in 9.3s
 # Ingestion complete! Indices saved under data/processed/
 
 # 2. Search a single question
 uv run python -m src search "How do I dynamically load a LoRA adapter?" --k 3
 # 1. data/raw/vllm-0.10.1/docs/features/lora.md [4695:6100]
-# 2. data/raw/vllm-0.10.1/vllm/plugins/lora_resolvers/README.md [0:830]
-# 3. data/raw/vllm-0.10.1/docs/features/lora.md [6100:8082]
+# 2. data/raw/vllm-0.10.1/docs/features/lora.md [6100:8082]
+# 3. data/raw/vllm-0.10.1/vllm/plugins/lora_resolvers/README.md [0:830]
 
 # 3. Search a whole dataset
 uv run python -m src search_dataset \
@@ -92,7 +92,7 @@ uv run python -m src search_dataset \
 uv run python -m src evaluate \
   --student_search_results_path data/output/search_results/UnansweredQuestions/dataset_docs_public.json \
   --dataset_path data/datasets/AnsweredQuestions/dataset_docs_public.json
-# Recall@1: 0.640 Recall@3: 0.790 Recall@5: 0.840 Recall@10: 0.900
+# Recall@1: 0.680 Recall@3: 0.820 Recall@5: 0.870 Recall@10: 0.900
 
 # 5. Answer a single question
 uv run python -m src answer "What HTTP endpoint is used to dynamically load a LoRA adapter in vLLM?" --k 5
@@ -156,6 +156,16 @@ limit (the moulinette rejects sources over 2000 characters), never overlap,
 lose no text, and end at the most meaningful boundary available (a whole
 function, a whole section).
 
+A chunk cut out of a long section or class loses the title that says what it
+is about. Each chunk therefore gets a **context**, indexed with its text (but
+not part of the returned character range):
+
+- Markdown (`markdown_context`): the titles of the enclosing sections, e.g. a
+  paragraph deep in `lora.md` is indexed with "LoRA Adapters" and
+  "Dynamically serving LoRA Adapters".
+- Python (`python_context`): the name of the top-level class or function the
+  chunk starts inside, so a chunk holding only methods keeps its class name.
+
 ## Retrieval method
 
 Retrieval uses **BM25** (`k1 = 1.5`, `b = 0.75`):
@@ -168,10 +178,12 @@ idf(t)      = ln(1 + (N − df(t) + 0.5) / (df(t) + 0.5))
 - **Tokenization** keeps each word whole *and* adds the parts of compound
   identifiers: `fused_moe` → `fused_moe fused moe`, `LoRARequest` →
   `lorarequest lo ra request`. A question that quotes an identifier verbatim
-  and a question that paraphrases it both match.
-- **The file path is indexed with the chunk text**: names like
-  `docs/features/lora.md` or `fused_moe/fused_batched_moe.py` are strong
-  hints of what a chunk is about.
+  and a question that paraphrases it both match. Common English stop words
+  (`what`, `how`, `the`, `is`…) are dropped: every question contains them
+  and they only add noise to the scores.
+- **The file path and the chunk context are indexed with the chunk text**:
+  names like `docs/features/lora.md` or `fused_moe/fused_batched_moe.py`,
+  section titles and class names are strong hints of what a chunk is about.
 - **Ranking**: the BM25 weight of every (chunk, term) pair is precomputed at
   indexing time in a sparse matrix (SciPy CSC, one row per chunk, one column
   per term). Scoring a query is the sum of the columns of its terms; the
@@ -199,28 +211,37 @@ reports exactly the same values as the `evaluate` command.
 
 | Dataset | Recall@1 | Recall@3 | **Recall@5** | Recall@10 | Required |
 |---|---|---|---|---|---|
-| Docs (100 questions) | 0.640 | 0.790 | **0.840** | 0.900 | ≥ 0.80 |
-| Code (99 questions) | 0.525 | 0.727 | **0.808** | 0.879 | ≥ 0.50 |
+| Docs (100 questions) | 0.680 | 0.820 | **0.870** | 0.900 | ≥ 0.80 |
+| Code (99 questions) | 0.566 | 0.788 | **0.879** | 0.919 | ≥ 0.50 |
+
+Effect of the indexing choices on recall@5 (docs / code):
+
+| Configuration | Docs | Code |
+|---|---|---|
+| Chunk text + file path | 0.84 | 0.81 |
+| + stop words removed | 0.87 | 0.82 |
+| + section / class context (final) | **0.87** | **0.88** |
+| Final without the file path | 0.87 | 0.76 |
 
 Effect of `--max_chunk_size` on recall@5:
 
 | `--max_chunk_size` | Chunks | Docs | Code |
 |---|---|---|---|
-| **2000 (default)** | 13786 | **0.84** | **0.81** |
-| 1500 | 18097 | 0.84 | 0.79 |
-| 1000 | 26893 | 0.82 | 0.74 |
-| 500 | 52900 | 0.79 | 0.81 |
+| **2000 (default)** | 13786 | **0.87** | **0.88** |
+| 1500 | 18097 | 0.86 | 0.84 |
+| 1000 | 26893 | 0.85 | 0.84 |
+| 500 | 52900 | 0.82 | 0.84 |
 
 Larger chunks give BM25 more context to match (a whole function or section),
 and the IoU threshold of 0.05 is easily reached by a 2000-character chunk
-covering the reference span. With 500-character chunks the docs recall drops
-below the threshold, so 2000 is the default.
+covering the reference span. Recall decreases slowly with smaller chunks,
+so 2000 is the default.
 
 Timings (Apple Silicon laptop):
 
 | Step | Time | Limit |
 |---|---|---|
-| `index` (1969 files) | ~7 s | 5 min |
+| `index` (1969 files) | ~10 s | 5 min |
 | `search_dataset` (100 questions, index loading included) | < 1 s | 90 s for 200 |
 | `answer` (one question, model loading included) | ~15 s | – |
 | `answer_dataset` (100 questions) | ~17 min (~10 s per question, Apple MPS) | – |
@@ -251,6 +272,10 @@ Timings (Apple Silicon laptop):
   MoE layer" while the code says `fused_batched_moe`. Splitting identifiers
   into parts while keeping the full identifier, and indexing file paths,
   fixed most of these misses.
+- **Chunks without their title.** A chunk in the middle of a long section or
+  class does not contain the words that name its topic; indexing the
+  enclosing section titles and class name with it fixed many code misses
+  (code recall@5 from 0.82 to 0.88).
 - **Character offsets.** Opening files in text mode converts `\r\n` to `\n`
   and shifts offsets; reading with `newline=""` keeps them identical to the
   reference.
